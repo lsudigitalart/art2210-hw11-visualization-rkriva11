@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   
+    <title>Tiger Trails Bus Routes</title>
+    <style>
+        body {
+            background: black;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        
+    </div>
+    
+    <canvas id="canvas"></canvas>
+    
+    <div class="info">
+       
+    </div>
+    
+    <script>
+        var canvas = document.getElementById('canvas');
+        var ctx = canvas.getContext('2d');
+        
+        canvas.width = 1000;
+        canvas.height = 600;
+        
+        var routes = [];
+        var colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE', '#F8B88B', '#52C77B', '#FF6B9D'];
+        
+        // CSV file
+        fetch('Tiger_Trails_Routes_20251128.csv')
+            .then(response => response.text())
+            .then(data => parseCSV(data));
+        
+        function parseCSV(data) {
+            var lines = data.split('\n');
+            
+            for (var i = 1; i < lines.length; i++) {
+                var line = lines[i];
+                var parts = line.split('","');
+                
+                if (parts.length >= 3) {
+                    var name = parts[0].replace(/"/g, '');
+                    var distance = parts[1];
+                    var coords = parts[2];
+                    
+                    var points = getPoints(coords);
+                    
+                    routes.push({
+                        name: name,
+                        distance: distance,
+                        points: points
+                    });
+                }
+            }
+            
+            draw();
+        }
+        
+        function getPoints(coordString) {
+            var points = [];
+            var regex = /(-?\d+\.\d+)\s(-?\d+\.\d+)/g;
+            var match;
+            
+            while ((match = regex.exec(coordString)) !== null) {
+                var lon = parseFloat(match[1]);
+                var lat = parseFloat(match[2]);
+                points.push([lon, lat]);
+            }
+            
+            return points;
+        }
+        
+        function getMinMax(points) {
+            var minLon = points[0][0];
+            var maxLon = points[0][0];
+            var minLat = points[0][1];
+            var maxLat = points[0][1];
+            
+            for (var i = 0; i < points.length; i++) {
+                if (points[i][0] < minLon) minLon = points[i][0];
+                if (points[i][0] > maxLon) maxLon = points[i][0];
+                if (points[i][1] < minLat) minLat = points[i][1];
+                if (points[i][1] > maxLat) maxLat = points[i][1];
+            }
+            
+            return {minLon: minLon, maxLon: maxLon, minLat: minLat, maxLat: maxLat};
+        }
+        
+        function getCanvasPosition(lon, lat, bounds) {
+            var padding = 40;
+            var w = canvas.width - (2 * padding);
+            var h = canvas.height - (2 * padding);
+            
+            var x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * w + padding;
+            var y = h - ((lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * h + padding;
+            
+            return {x: x, y: y};
+        }
+        
+        function draw() {
+            
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Get all points
+            var allPoints = [];
+            for (var i = 0; i < routes.length; i++) {
+                for (var j = 0; j < routes[i].points.length; j++) {
+                    allPoints.push(routes[i].points[j]);
+                }
+            }
+            
+            var bounds = getMinMax(allPoints);
+            
+            // Draw routes
+            for (var i = 0; i < routes.length; i++) {
+                var route = routes[i];
+                var color = colors[i % colors.length];
+                
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                
+                ctx.beginPath();
+                
+                for (var j = 0; j < route.points.length; j++) {
+                    var pos = getCanvasPosition(route.points[j][0], route.points[j][1], bounds);
+                    
+                    if (j === 0) {
+                        ctx.moveTo(pos.x, pos.y);
+                    } else {
+                        ctx.lineTo(pos.x, pos.y);
+                    }
+                }
+                
+                ctx.stroke();
+            }
+        }
+    </script>
+</body>
+</html>
